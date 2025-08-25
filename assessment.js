@@ -54,3 +54,74 @@
 // Example:
 // User: "How do I create a function in JavaScript?"
 // Bot: "You can create a function using the `function` keyword or as an arrow function. Here's an example: ..."
+
+import OpenAI from "openai";
+import dotenv from "dotenv";
+import readline from "readline";
+
+
+dotenv.config();
+
+const token = process.env["GITHUB_TOKEN"];
+const endpoint = "https://models.github.ai/inference";
+const modelName = "openai/gpt-4o";
+
+if (!token) {
+    console.error("❌ Error: GITHUB_TOKEN is not set in environment variables.");
+    process.exit(1);
+}
+
+export async function main() {
+    const client = new OpenAI({ baseURL: endpoint, apiKey: token });
+
+    const rl = readline.createInterface({
+        input: process.stdin,
+        output: process.stdout
+    });
+
+    let conversationHistory = [
+        {
+            role: "system",
+            content: "You are a helpful coding assistant. Provide clear, accurate coding guidance and examples. Help users with programming questions, debugging, and best practices."
+        }
+    ];
+
+    async function chatLoop() {
+        rl.question('You: ', async(input) => {
+            if(input.trim().toLowerCase()==='exit'){
+                console.log('👋 Ending conversation... Goodbye!');
+                rl.close();
+                return;
+            }
+
+            conversationHistory.push({ role: "user", content: input });
+
+            try{
+                const response = await client.chat.completions.create({
+                model: modelName,
+                messages: conversationHistory
+            });
+
+            const assistantReply = response.choices[0].message.content;
+            console.log("🤖 Assistant:", assistantReply);
+            conversationHistory.push({ role: "assistant", content: assistantReply });
+
+            }
+            catch(error){
+                console.error("❌ Error during API call:", error);
+                rl.close();
+            }
+            chatLoop();
+
+        });
+
+    }
+    console.log("🤖 Hello! I'm your coding assistant. Ask me anything about coding. Type 'exit' to end the conversation.");
+    console.log("I can help you with programming questions, debugging, and best practices.");
+    console.log(`🧠 Model: ${modelName}`);
+    chatLoop();
+
+}
+main().catch((error) => {
+    console.error("❌ There was an error:", error);
+});
